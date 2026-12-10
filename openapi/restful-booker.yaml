@@ -1,0 +1,189 @@
+openapi: 3.0.3
+info:
+  title: Restful-Booker
+  version: 1.0.0
+  description: |
+    Contrato de la API pública de práctica Restful-Booker
+    (https://restful-booker.herokuapp.com/apidoc/index.html), escrito a partir de
+    su documentación oficial. Describe el comportamiento **esperado**; las
+    diferencias con el comportamiento real están documentadas en docs/defectos.md.
+servers:
+  - url: https://restful-booker.herokuapp.com
+paths:
+  /ping:
+    get:
+      summary: Comprobación de estado
+      responses:
+        '201':
+          description: La API está disponible
+  /auth:
+    post:
+      summary: Crea un token de autenticación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: Token generado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+  /booking:
+    get:
+      summary: Lista los IDs de reservas, con filtros opcionales
+      parameters:
+        - { name: firstname, in: query, schema: { type: string } }
+        - { name: lastname, in: query, schema: { type: string } }
+        - { name: checkin, in: query, schema: { type: string, format: date } }
+        - { name: checkout, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Lista de IDs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingIdList'
+    post:
+      summary: Crea una reserva
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Booking'
+      responses:
+        '200':
+          description: Reserva creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedBooking'
+        '400':
+          description: Cuerpo inválido
+  /booking/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: Obtiene una reserva
+      responses:
+        '200':
+          description: Reserva
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          description: No existe
+    put:
+      summary: Reemplaza una reserva (requiere token)
+      security: [{ tokenCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Booking'
+      responses:
+        '200':
+          description: Reserva actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '403':
+          description: Sin autorización
+    patch:
+      summary: Actualiza parcialmente una reserva (requiere token)
+      security: [{ tokenCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingPatch'
+      responses:
+        '200':
+          description: Reserva actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '403':
+          description: Sin autorización
+    delete:
+      summary: Elimina una reserva (requiere token)
+      security: [{ tokenCookie: [] }]
+      responses:
+        '204':
+          description: Reserva eliminada
+        '403':
+          description: Sin autorización
+components:
+  securitySchemes:
+    tokenCookie:
+      type: apiKey
+      in: cookie
+      name: token
+  schemas:
+    AuthRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    AuthResponse:
+      type: object
+      required: [token]
+      additionalProperties: false
+      properties:
+        token: { type: string, minLength: 1 }
+    BookingDates:
+      type: object
+      required: [checkin, checkout]
+      additionalProperties: false
+      properties:
+        checkin: { type: string, format: date }
+        checkout: { type: string, format: date }
+    Booking:
+      type: object
+      required: [firstname, lastname, totalprice, depositpaid, bookingdates]
+      additionalProperties: false
+      properties:
+        firstname: { type: string, minLength: 1 }
+        lastname: { type: string, minLength: 1 }
+        totalprice: { type: integer, minimum: 0 }
+        depositpaid: { type: boolean }
+        bookingdates:
+          $ref: '#/components/schemas/BookingDates'
+        additionalneeds: { type: string }
+    BookingPatch:
+      type: object
+      minProperties: 1
+      properties:
+        firstname: { type: string }
+        lastname: { type: string }
+        totalprice: { type: integer }
+        depositpaid: { type: boolean }
+        bookingdates:
+          $ref: '#/components/schemas/BookingDates'
+        additionalneeds: { type: string }
+    CreatedBooking:
+      type: object
+      required: [bookingid, booking]
+      additionalProperties: false
+      properties:
+        bookingid: { type: integer, minimum: 1 }
+        booking:
+          $ref: '#/components/schemas/Booking'
+    BookingIdList:
+      type: array
+      items:
+        type: object
+        required: [bookingid]
+        additionalProperties: false
+        properties:
+          bookingid: { type: integer, minimum: 1 }
